@@ -1,6 +1,6 @@
 # Azure deployment
 
-Deployed by hand for now. Automatic deployment comes in M8. Replace names in `<...>` with your own.
+The webhook, queue worker and CSV import are deployed by hand for now. Automatic deployment comes in M8. Replace names in `<...>` with your own.
 Set a budget alert before creating anything: it warns you, but does not stop spending.
 
 ## What was created (UK South)
@@ -26,6 +26,11 @@ Metrics Publisher.
 | `APPLICATIONINSIGHTS_AUTHENTICATION_STRING` | `ClientId=<identity client id>;Authorization=AAD` |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | Added by Azure |
 | `STRIPE_WEBHOOK_SECRET` | From the Stripe sandbox endpoint, entered in the portal |
+| `STRIPE_API_KEY` | Restricted test key that can only read Checkout Sessions, entered in the portal |
+| `HUBSPOT_SERVICE_KEY` | HubSpot service key (contacts and deals), entered in the portal |
+| `ANTHROPIC_API_KEY` | From a workspace with a spend limit, entered in the portal. Leave it out to switch enrichment off |
+| `CRM_BACKEND` | `hubspot` |
+| `CLAUDE_DAILY_CAP` | `20` while this is a demo (the default is 100) |
 
 Delete the `AzureWebJobsStorage` setting that Azure adds, because shared keys are disabled.
 
@@ -53,7 +58,12 @@ Why Azure kept treating an instance as busy is not known.
 
 - A Stripe sandbox checkout was accepted (200) and one message appeared on the `orders` queue.
 - The order ID in the logs matched Stripe's. Unsigned requests were rejected (400).
-- Open question: the logs had two "request stream was aborted" exceptions, cause unknown.
+- Open question: the logs had two "request stream was aborted" exceptions, cause unknown. None have
+  appeared since the worker was deployed.
+- Worker (1 December 2026): the sandbox order that had waited on the queue was processed on the first
+  try. The HubSpot deal had the Stripe line items and Claude's fields.
+- CSV import: a 3-row file queued 2 orders, which reached HubSpot, and rejected the bad row with its line
+  number. The same request without the function key was refused (401).
 
 ## Remove everything
 

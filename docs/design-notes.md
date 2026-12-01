@@ -123,3 +123,20 @@ Importing the same file twice is safe.
 **Give an example of a bug unit tests missed.**
 The Functions host refused to load `Out[list[str]]`, which would have taken down the whole app, though every
 unit test passed. Running the real host found it. `typing.List` works.
+
+## M7: Azure deployment
+
+**Where do the secrets live in Azure, and who can see them?**
+In the Function App's settings, entered in the portal, so they never pass through the repo or a script. Azure
+encrypts them at rest. Anyone with access to the app can read them, so the next step up is Key Vault references.
+Each key is limited: the Stripe one is a test key that can only read Checkout Sessions.
+
+**How does the app reach storage without a connection string?**
+A user-assigned managed identity with only the roles it needs: queue data, table data and blob data for the
+deployment package. Shared keys are switched off on the storage account, so a leaked connection string would
+not work anyway.
+
+**How did you check the deployment, beyond "it started"?**
+An order that had waited on the queue since M2 was processed on the first try, and I checked the HubSpot deal
+had its line items and AI fields. A CSV upload queued good rows and rejected a bad one, and the same call
+without a function key got a 401. Then I checked the logs for warnings and exceptions.
