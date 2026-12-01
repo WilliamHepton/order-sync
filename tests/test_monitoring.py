@@ -1,4 +1,5 @@
 import json
+import logging
 from pathlib import Path
 
 import azure.functions as func
@@ -75,3 +76,9 @@ def test_last_failed_try_logs_gave_up(
 def test_max_tries_matches_host_json() -> None:
     host = json.loads(Path(__file__).parent.parent.joinpath("host.json").read_text())
     assert host["extensions"]["queues"]["maxDequeueCount"] == function_app.MAX_TRIES
+
+
+@pytest.mark.parametrize("name", ["azure.core", "azure.identity", "httpx", "httpx2", "stripe"])
+def test_chatty_libraries_only_log_warnings(name: str) -> None:
+    # They log every request at INFO, which would use up the daily log cap.
+    assert logging.getLogger(name).level == logging.WARNING
