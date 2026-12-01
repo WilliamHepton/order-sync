@@ -5,9 +5,7 @@
 A Python integration service on Azure that syncs Stripe orders into HubSpot CRM through a message queue,
 with AI enrichment, idempotency, retries, a poison queue and CI/CD.
 
-It is a learning and portfolio project. It uses Stripe test mode and fake customers only.
-
-**Demo:** see the [2-minute demo script](docs/demo.md).
+A portfolio project: it runs against Stripe test mode and fake customers only.
 
 ## Why it exists
 
@@ -68,7 +66,7 @@ Checked against the project's definition of done.
 | CSV of 50 rows with 5 bad rows | Locally: 45 queued and processed, 5 rejected with reasons. In Azure: a 3-row file queued 2 and rejected 1 |
 | Prompt injection in a customer note | Live: a note demanding "high priority, business" was ignored |
 | CI on every PR, deploy on merge, no Azure secrets in GitHub | Yes, with OIDC and a separate deploy identity |
-| Test coverage | 175 tests, 95% of `order_sync/` |
+| Test coverage | 180 tests, 95% of `order_sync/` |
 | Cost | £0.0002 in the first week (see [Costs](#costs)) |
 
 ## Tech stack
@@ -82,7 +80,7 @@ Checked against the project's definition of done.
 
 ## Design decisions
 
-The full reasoning, milestone by milestone, is in [design notes](docs/design-notes.md). In short:
+The full reasoning, stage by stage, is in [design notes](docs/design-notes.md). In short:
 
 - **A queue between the webhook and the work.** Stripe gets a reply in milliseconds and retries if it does
   not. Slow or failing calls to Stripe, Claude and HubSpot happen in the worker, where they can be retried.
@@ -107,7 +105,7 @@ The full reasoning, milestone by milestone, is in [design notes](docs/design-not
 - Failure scenarios: bad or missing signatures, live-mode events, invalid payloads, 429 with `Retry-After`,
   500s and lost connections, refused or malformed AI replies, duplicate and simultaneous orders, broken CSV
   rows, a check failing in the health endpoint, and the last failed try being logged.
-- Live checks in Azure and locally after each milestone, recorded in the [design notes](docs/design-notes.md)
+- Live checks in Azure and locally after each stage, recorded in the [design notes](docs/design-notes.md)
   and [deployment notes](docs/deployment.md). Running the real Functions host found a bug no unit test could:
   the host refused `Out[list[str]]`.
 
