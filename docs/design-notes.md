@@ -184,3 +184,20 @@ error text.
 I put a deliberately broken message on the live queue. It failed 5 times a minute apart, was given up and
 moved to the poison queue, and the alert fired 5 minutes later. Testing the alert end to end matters: an alert
 that has never fired might not work.
+
+## M10: Write-up
+
+**How fast is it end to end?**
+In Azure, 24 seconds from Stripe's event to the HubSpot deal, from a cold start. The webhook replied in about
+4 seconds while the app woke up, and about 13 seconds went on the worker picking up the queue message. The Claude
+and HubSpot calls took about 3 seconds. A warm app, or an always-ready instance, would cut most of the wait.
+
+**How do you prove duplicates are handled, not just claim it?**
+Unit tests, then four simultaneous local writes making one deal, then in Azure I had Stripe resend the same event:
+the worker logged `Skipped, already processed` and HubSpot still had one deal.
+
+**What would you do differently next time?**
+Write the alert and health check earlier, so every later milestone was monitored. Define the infrastructure in
+Bicep from the start rather than documenting manual steps. And check what a cloud role really allows before
+relying on its name.
+

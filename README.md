@@ -60,8 +60,8 @@ Checked against the project's definition of done.
 
 | Goal | Result |
 | --- | --- |
-| A Stripe test checkout reaches HubSpot with AI fields within 30 seconds | PENDING_TIMING |
-| The same webhook twice makes one deal | PENDING_DUPLICATE |
+| A Stripe test checkout reaches HubSpot with AI fields within 30 seconds | Live in Azure: 24 seconds from Stripe's event to the deal being written, with line items and AI fields (from a cold start; most of it was the worker picking up the queue) |
+| The same webhook twice makes one deal | Live in Azure: Stripe resent the same event, the worker logged `Skipped, already processed`, and HubSpot still had one deal. Also proven by tests and by four simultaneous local writes |
 | An invalid signature is rejected | Live: unsigned requests get 400. Tests cover missing, altered, old and malformed signatures |
 | HubSpot down: retry, poison queue, alert, replay | Locally with HubSpot unreachable: retried, parked, replayed. In Azure: a broken message was given up after 5 tries and the alert fired 5 minutes later |
 | Claude fails: the order still syncs without AI fields | Tests cover refusals, invalid or cut-off replies, API errors, lost connections, the daily cap and storage errors |
