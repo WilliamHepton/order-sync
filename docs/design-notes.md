@@ -163,3 +163,19 @@ custom role limited to publishing would be the next step.
 Azure refused the login because GitHub's token subject now includes the owner and repo IDs, and the trust
 had names only. The error showed the subject GitHub actually sent, so the fix was to copy it exactly. It is
 also safer: a recreated repo with the same name gets new IDs.
+
+## M9: Monitoring
+
+**How do you know an order has failed for good?**
+The worker logs `Gave up order_id=...` on the last of its 5 tries, just before the host moves the message to the
+poison queue. A log alert searches for that line every 15 minutes and emails me. A test checks the retry limit in
+code matches `host.json`, so the two cannot drift apart.
+
+**Why alert on logs, not on the poison queue length?**
+Azure's queue metrics are for the whole storage account, not one queue, and update slowly. The log line names the
+order, so the email leads straight to the runbook. It also catches a spike of failures before anything is given up.
+
+**What does the health endpoint check, and why is it public?**
+It reads from the queue and the table the app depends on, with short timeouts and no retries, and returns 503 if
+either fails. It is anonymous so a monitor can call it, so it only says "ok" or "fail" for each check and never the
+error text.

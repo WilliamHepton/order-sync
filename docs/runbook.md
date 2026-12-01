@@ -1,5 +1,19 @@
 # Runbook: failed orders
 
+## Is it working?
+
+`GET https://<function app>.azurewebsites.net/api/health` returns 200 with `"queue": "ok"` and `"table": "ok"`.
+A 503 names the check that failed; the logs have `Health check failed check=... error=...` with the error type.
+Right after a deploy it can return 404 for a minute while the app restarts.
+
+## The alert email
+
+The rule **Order Sync: order given up or failure spike** checks the logs every 15 minutes. It emails the
+subscription Owner if an order was given up (`Gave up order_id=`, meaning it moved to `orders-poison`) or there
+were 10 or more failed tries. It does not resolve itself: close it in the portal under Monitor, Alerts.
+
+## Recovering failed orders
+
 An order that fails 5 times moves to the `orders-poison` queue. Nothing retries it automatically, and queue
 messages can expire, so check promptly.
 
