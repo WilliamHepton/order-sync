@@ -108,11 +108,22 @@ It fires when the query returns a row.
 Tested on 1 December 2026: a broken message put on `orders` failed 5 times a minute apart, logged `Gave up`
 at 14:37 and moved to `orders-poison`. The alert fired at 14:42 (severity 1). The test message was then
 deleted. Putting or reading queue messages yourself needs the Storage Queue Data Contributor role on the
-storage account; being subscription Owner is not enough. A 5-minute uptime test on `/api/health` was left out: at about
-£4 a month it would use most of the budget.
+storage account; being subscription Owner is not enough.
+
+A 5-minute uptime test on `/api/health` was left out: at about £4 a month it would use most of the budget.
 
 ## Remove everything
 
-    az group delete --name <group>
+1. Delete the resource group. This removes the Function App, storage, both identities and their roles, logs,
+   the alert rule and the action group. It takes a few minutes and cannot be undone:
 
-Delete the Stripe sandbox endpoint and the `azure-dev` GitHub environment too.
+       az group delete --name <group>
+
+2. Check nothing is left: `az resource list --resource-group <group>` should say the group was not found.
+3. In the Stripe sandbox, delete the webhook endpoint, and delete the restricted key.
+4. On GitHub, delete the `azure-dev` environment (Settings, Environments). The deploy job will then fail on the
+   next merge, so remove or disable it too.
+5. Revoke the HubSpot service key and the Anthropic key if you made them only for this project.
+6. Optional: delete the test contacts and deals in HubSpot.
+
+The budget alert is on the billing account, not the resource group, so it stays until you delete it.
