@@ -44,7 +44,11 @@ that an unsigned webhook request is refused (400).
 No Azure password is stored in GitHub. GitHub gives the job a short-lived token, and Azure accepts it
 because the deploy identity has a federated credential that trusts only this subject:
 
-    repo:<owner>/<repo>:environment:azure-dev
+    repo:<owner>@<owner id>/<repo>@<repo id>:environment:azure-dev
+
+GitHub now puts the owner and repo IDs in the subject. The first run failed (`AADSTS700213`, no matching
+federated identity record) because the credential had names only; the error shows the exact subject to use.
+The IDs mean a deleted and recreated repo with the same name would not be trusted.
 
 The `azure-dev` GitHub environment may only be used from `main`, so pull requests cannot deploy. Its
 variables (not secrets, as they are only identifiers) are `AZURE_CLIENT_ID` (the deploy identity),
@@ -56,7 +60,7 @@ deployed code runs as the app, so `main` must stay protected. A custom role limi
 be tighter. Set it up with:
 
     az identity create -g <group> -n <deploy identity>
-    az identity federated-credential create -g <group> --identity-name <deploy identity> -n github-azure-dev --issuer https://token.actions.githubusercontent.com --subject repo:<owner>/<repo>:environment:azure-dev --audiences api://AzureADTokenExchange
+    az identity federated-credential create -g <group> --identity-name <deploy identity> -n github-azure-dev --issuer https://token.actions.githubusercontent.com --subject 'repo:<owner>@<owner id>/<repo>@<repo id>:environment:azure-dev' --audiences api://AzureADTokenExchange
     az role assignment create --assignee-object-id <principal id> --assignee-principal-type ServicePrincipal --role "Website Contributor" --scope <function app resource id>
 
 ## Deploy by hand
