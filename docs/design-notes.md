@@ -140,3 +140,21 @@ not work anyway.
 An order that had waited on the queue since M2 was processed on the first try, and I checked the HubSpot deal
 had its line items and AI fields. A CSV upload queued good rows and rejected a bad one, and the same call
 without a function key got a 401. Then I checked the logs for warnings and exceptions.
+
+## M8: Deployment with OIDC
+
+**Why OIDC instead of a stored Azure secret?**
+There is nothing long-lived to leak or rotate. For each run GitHub issues a signed token saying which repo
+and environment it is for, and Azure exchanges it for a short-lived Azure token only if it matches the
+trusted subject exactly.
+
+**What stops a pull request from deploying?**
+The deploy job only runs on pushes to `main`, needs the test and secret scan jobs to pass, and uses the
+`azure-dev` environment, which GitHub only allows from `main`. Azure trusts only tokens for that environment,
+so even a changed workflow on another branch cannot get in.
+
+**Why a separate identity for deployment?**
+Least privilege. The app's identity can read queues and tables, which hold order data. The deploy identity
+has one role on one Function App and no direct storage access. It is not a complete wall: that role can read
+the app's settings, and deployed code runs as the app. So the real control is who can push to `main`, and a
+custom role limited to publishing would be the next step.
