@@ -179,3 +179,8 @@ order, so the email leads straight to the runbook. It also catches a spike of fa
 It reads from the queue and the table the app depends on, with short timeouts and no retries, and returns 503 if
 either fails. It is anonymous so a monitor can call it, so it only says "ok" or "fail" for each check and never the
 error text.
+
+**How did you test the alert?**
+I put a deliberately broken message on the live queue. It failed 5 times a minute apart, was given up and
+moved to the poison queue, and the alert fired 5 minutes later. Testing the alert end to end matters: an alert
+that has never fired might not work.

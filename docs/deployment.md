@@ -103,7 +103,12 @@ Why Azure kept treating an instance as busy is not known.
     | summarize gave_up = countif(message startswith "Gave up"), failed = countif(message startswith "Failed")
     | where gave_up > 0 or failed >= 10
 
-It fires when the query returns a row. A 5-minute uptime test on `/api/health` was left out: at about
+It fires when the query returns a row.
+
+Tested on 1 December 2026: a broken message put on `orders` failed 5 times a minute apart, logged `Gave up`
+at 14:37 and moved to `orders-poison`. The alert fired at 14:42 (severity 1). The test message was then
+deleted. Putting or reading queue messages yourself needs the Storage Queue Data Contributor role on the
+storage account; being subscription Owner is not enough. A 5-minute uptime test on `/api/health` was left out: at about
 £4 a month it would use most of the budget.
 
 ## Remove everything
