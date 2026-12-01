@@ -12,6 +12,8 @@ Set a budget alert before creating anything: it warns you, but does not stop spe
 | Second user-assigned identity (deploy) | Used only by GitHub Actions to deploy code |
 | Log Analytics and Application Insights | 0.1 GB daily cap, 30 days kept |
 | Function App (Flex Consumption) | Python 3.13, 512 MB, at most 1 instance, none always ready |
+| Action group `ag-order-sync` | Emails the subscription Owner role, so no address is stored |
+| Log alert rule `alert-order-sync-failures` | Every 15 minutes, severity 1, about $0.50 a month |
 
 The identity's roles on the storage account: Storage Blob Data Owner, Storage Queue Data Contributor,
 Storage Queue Data Message Sender, Storage Table Data Contributor. On Application Insights: Monitoring
@@ -93,6 +95,21 @@ Why Azure kept treating an instance as busy is not known.
   try. The HubSpot deal had the Stripe line items and Claude's fields.
 - CSV import: a 3-row file queued 2 orders, which reached HubSpot, and rejected the bad row with its line
   number. The same request without the function key was refused (401).
+
+## Alert rule query
+
+    traces
+    | where message startswith "Gave up order_id=" or message startswith "Failed order_id="
+    | summarize gave_up = countif(message startswith "Gave up"), failed = countif(message startswith "Failed")
+    | where gave_up > 0 or failed >= 10
+
+It fires when the query returns a row.
+
+Tested on 1 December 2026: a broken message put on `orders` failed 5 times a minute apart, logged `Gave up`
+at 14:37 and moved to `orders-poison`. The alert fired at 14:42 (severity 1). The test message was then
+deleted. Putting or reading queue messages yourself needs the Storage Queue Data Contributor role on the
+storage account; being subscription Owner is not enough. A 5-minute uptime test on `/api/health` was left out: at about
+£4 a month it would use most of the budget.
 
 ## Remove everything
 
