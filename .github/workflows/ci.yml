@@ -43,3 +43,51 @@ jobs:
           echo "$SHA256  gitleaks.tar.gz" | sha256sum --check
           tar -xzf gitleaks.tar.gz -C "$RUNNER_TEMP" gitleaks
       - run: '"$RUNNER_TEMP/gitleaks" git --redact --no-banner .'
+
+  # Runs only after both checks pass on main. GitHub signs in to Azure with a short-lived OIDC token,
+  # so no Azure password is stored in GitHub.
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, secrets]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: azure-dev # Azure trusts only jobs that use this environment
+    concurrency:
+      group: deploy-azure-dev
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # lets the job ask GitHub for the OIDC token
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Copy only the app files
+        run: |
+          mkdir -p "$RUNNER_TEMP/app/order_sync"
+          cp function_app.py host.json requirements.txt "$RUNNER_TEMP/app/"
+          cp order_sync/*.py "$RUNNER_TEMP/app/order_sync/"
+          find "$RUNNER_TEMP/app" -type f | sort
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - uses: Azure/functions-action@c5060b3b8bb1ebbcb531abd00c822ecbaa8ea656 # v1.5.7
+        with:
+          app-name: ${{ vars.AZURE_FUNCTIONAPP_NAME }}
+          package: ${{ runner.temp }}/app
+          remote-build: true
+      - name: Check the app is up and checking signatures
+        env:
+          APP: ${{ vars.AZURE_FUNCTIONAPP_NAME }}
+        run: |
+          # An unsigned request must be refused with 400. Retries allow for a cold start.
+          for attempt in 1 2 3 4 5 6; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 -X POST \
+              "https://$APP.azurewebsites.net/api/stripe/webhook" || true)
+            echo "Try $attempt: webhook without a signature returned $code"
+            [ "$code" = "400" ] && exit 0
+            sleep 10
+          done
+          exit 1

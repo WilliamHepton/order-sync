@@ -1,6 +1,6 @@
 # Azure deployment
 
-The webhook, queue worker and CSV import are deployed by hand for now. Automatic deployment comes in M8. Replace names in `<...>` with your own.
+Merges to `main` deploy automatically from GitHub Actions (see below). The first setup was by hand. Replace names in `<...>` with your own.
 Set a budget alert before creating anything: it warns you, but does not stop spending.
 
 ## What was created (UK South)
@@ -8,7 +8,8 @@ Set a budget alert before creating anything: it warns you, but does not stop spe
 | Resource | Settings |
 | --- | --- |
 | Storage account | Standard LRS, no public blobs, shared keys disabled, TLS 1.2 |
-| User-assigned managed identity | Used for storage, deployment and logs |
+| User-assigned managed identity | Used by the app for storage, deployment package and logs |
+| Second user-assigned identity (deploy) | Used only by GitHub Actions to deploy code |
 | Log Analytics and Application Insights | 0.1 GB daily cap, 30 days kept |
 | Function App (Flex Consumption) | Python 3.13, 512 MB, at most 1 instance, none always ready |
 
@@ -34,7 +35,31 @@ Metrics Publisher.
 
 Delete the `AzureWebJobsStorage` setting that Azure adds, because shared keys are disabled.
 
-## Deploy
+## Automatic deployment (GitHub Actions with OIDC)
+
+The `deploy` job in `.github/workflows/ci.yml` runs on pushes to `main` after the test and secret scan
+jobs pass. It copies only the app files, signs in to Azure and deploys with a remote build, then checks
+that an unsigned webhook request is refused (400).
+
+No Azure password is stored in GitHub. GitHub gives the job a short-lived token, and Azure accepts it
+because the deploy identity has a federated credential that trusts only this subject:
+
+    repo:<owner>/<repo>:environment:azure-dev
+
+The `azure-dev` GitHub environment may only be used from `main`, so pull requests cannot deploy. Its
+variables (not secrets, as they are only identifiers) are `AZURE_CLIENT_ID` (the deploy identity),
+`AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` and `AZURE_FUNCTIONAPP_NAME`.
+
+The deploy identity's only role is Website Contributor on the Function App. It has no direct access to
+storage or other resources. That role can still read the app's settings, including its API keys, and
+deployed code runs as the app, so `main` must stay protected. A custom role limited to publishing would
+be tighter. Set it up with:
+
+    az identity create -g <group> -n <deploy identity>
+    az identity federated-credential create -g <group> --identity-name <deploy identity> -n github-azure-dev --issuer https://token.actions.githubusercontent.com --subject repo:<owner>/<repo>:environment:azure-dev --audiences api://AzureADTokenExchange
+    az role assignment create --assignee-object-id <principal id> --assignee-principal-type ServicePrincipal --role "Website Contributor" --scope <function app resource id>
+
+## Deploy by hand
 
 Copy `function_app.py`, `host.json`, `requirements.txt` and `order_sync/*.py` to an empty folder, then
 run this there with a Python 3.13 environment active:
@@ -69,4 +94,4 @@ Why Azure kept treating an instance as busy is not known.
 
     az group delete --name <group>
 
-Delete the Stripe sandbox endpoint too.
+Delete the Stripe sandbox endpoint and the `azure-dev` GitHub environment too.
