@@ -15,7 +15,8 @@ What was created and how to deploy: [deployment.md](deployment.md).
   `checkout.session.async_payment_succeeded` is handled too. The order key is the Checkout Session ID.
 - CSV import requires a function key. The webhook is anonymous but signature-checked.
 - Queue: `visibilityTimeout` 60s, `maxPollingInterval` 5s, `maxDequeueCount` 5.
-- A timer function checks the poison queue, because the built-in metric is account-wide and slow.
+- The poison queue is watched through a log alert on the worker's `Gave up` line, because the built-in queue
+  metric is account-wide and slow. (The first plan was a timer function; the log alert needs no extra code.)
 - Lint, type check and tests run in CI from M1.
 - Python 3.13. Managed identity for storage in Azure.
 - `respx` mocks HubSpot; Claude is replaced by a fake client (the SDK uses `httpx2`).
