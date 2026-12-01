@@ -158,3 +158,8 @@ Least privilege. The app's identity can read queues and tables, which hold order
 has one role on one Function App and no direct storage access. It is not a complete wall: that role can read
 the app's settings, and deployed code runs as the app. So the real control is who can push to `main`, and a
 custom role limited to publishing would be the next step.
+
+**What went wrong the first time?**
+Azure refused the login because GitHub's token subject now includes the owner and repo IDs, and the trust
+had names only. The error showed the subject GitHub actually sent, so the fix was to copy it exactly. It is
+also safer: a recreated repo with the same name gets new IDs.
