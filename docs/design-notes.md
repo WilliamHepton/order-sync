@@ -103,6 +103,8 @@ is refused, cut off, invalid or late, the order is synced without the AI fields 
 **How do you handle prompt injection in a customer's note?**
 The note is sent as data in the user message and never joins the system prompt. Claude has no tools, and can
 only fill four fixed fields. An attack could still skew a field, so nothing important depends on them alone.
+In a live test, a note telling Claude to mark a £3.99 pen order as high-priority business was ignored: it
+came back low priority, with a summary saying the note's instructions were ignored.
 
 **How do you control the cost?**
 A small model at low effort, a daily cap stored in a table, and one request per counted call. The counter
